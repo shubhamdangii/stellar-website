@@ -7,21 +7,23 @@ import { filters, projects } from '@/data/site';
 
 const toSlide = (p) => ({
   image: p.cover, title: p.title, tag: p.tag, href: `/projects/${p.slug}/`,
-  meta: `${p.city} · ${p.size} · ${p.area}`, alt: `${p.title}, ${p.city}`,
+  meta: `${p.city} · ${p.size}`, alt: `${p.title}, ${p.city}`,
 });
 
-// Home page: the parallax carousel of featured projects.
+// Home page: the parallax gallery of featured projects.
 export function ProjectsCarousel() {
   return (
-    <section className="projects on-dark" data-note={'PORTFOLIO — draggable parallax carousel: drag or swipe the strip, photos drift inside their frames.\nArrows, keyboard and the progress bar also move it. Each card opens its own project page.\nPhotos are SAMPLES until the client sends real ones.'}>
-      <div className="wrap head">
-        <div>
-          <span className="eyebrow">Selected work</span>
-          <h2 style={{ marginTop: 20 }}>Spaces with<br /><em>a story.</em></h2>
-        </div>
-        <Link className="btn" href="/projects/"><span>All projects</span></Link>
-      </div>
-      <ParallaxCarousel items={projects.map(toSlide)} label="Selected projects" />
+    <section data-note={'PORTFOLIO — parallax gallery. On PC the section holds and scrolling moves it sideways; on phones it is a sideways swipe.\nPhotos drift inside their frames as they move. Each card opens its project page. Photos are SAMPLES.'}>
+      <ParallaxCarousel
+        items={projects.map(toSlide)}
+        label="Selected projects"
+        head={(
+          <div className="pc-head">
+            <div><span className="eyebrow">Selected work</span><h2 style={{ marginTop: 16 }}>Spaces with <em>a story.</em></h2></div>
+            <Link className="more" href="/projects/" style={{ marginTop: 0 }}>All projects →</Link>
+          </div>
+        )}
+      />
     </section>
   );
 }

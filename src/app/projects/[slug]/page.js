@@ -39,8 +39,9 @@ export default async function ProjectPage({ params }) {
           </div>
         </div>
       </section>
-      <section className="band dark on-dark" style={{ paddingTop: 0 }} data-note="GALLERY — the same parallax carousel, larger, with every photo of the project.">
+      <section data-note="GALLERY — the same parallax gallery with every photo of the project.">
         <ParallaxCarousel variant="gallery" label={`${p.title} photos`}
+          head={<div className="pc-head" style={{ paddingTop: 10 }}><span className="eyebrow">Gallery</span></div>}
           items={p.gallery.map((src, n) => ({ image: src, alt: `${p.title}, photo ${n + 1}` }))} />
       </section>
       <section className="band">

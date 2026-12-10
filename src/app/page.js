@@ -1,23 +1,15 @@
 import { ProjectsCarousel } from '@/components/Projects';
-import BeforeAfter from '@/components/BeforeAfter';
-import Testimonials from '@/components/Testimonials';
-import {
-  Hero, Marquee, Statement, ServicesTeaser, ProcessTeaser, JournalTeaser, Instagram, Cta,
-} from '@/components/Sections';
+import { Hero, Statement, HomeServices, Cta } from '@/components/Sections';
 
+// The landing page is kept deliberately short: photo, one line, the work,
+// three services, one call to action. Everything else has its own page.
 export default function Home() {
   return (
     <>
       <Hero />
-      <Marquee />
       <Statement />
       <ProjectsCarousel />
-      <BeforeAfter />
-      <ServicesTeaser />
-      <ProcessTeaser />
-      <Testimonials />
-      <JournalTeaser />
-      <Instagram />
+      <HomeServices />
       <Cta />
     </>
   );

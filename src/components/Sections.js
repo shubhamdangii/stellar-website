@@ -58,16 +58,16 @@ export function Hero() {
       <div className="bg"><img src={heroImage} alt="Living room designed by Stellar Design Co." /></div>
       <div className="scroll">Scroll</div>
       <div className="wrap">
-        <span className="eyebrow fade-up">Interior design studio · New Delhi</span>
+        <span className="eyebrow fade-up">Interior design · New Delhi</span>
         <h1 style={{ marginTop: 22 }}>
           <span className="ln"><span>Desire</span></span>
           <span className="ln"><span><em>meets</em> design.</span></span>
         </h1>
         <div className="hero-foot">
-          <p className="fade-up">Homes, villas and select commercial spaces, designed around how you live, across Delhi NCR, Mumbai, Pune and Rajasthan.</p>
+          <p className="fade-up">Homes and select commercial spaces across India.</p>
           <div className="ctas fade-up">
             <Link className="btn solid" href="/contact/"><span>Book a consultation</span></Link>
-            <a className="btn" href={waLink()} target="_blank" rel="noopener"><span>Chat on WhatsApp</span></a>
+            <Link className="more" href="/projects/" style={{ marginTop: 0, alignSelf: 'center' }}>View projects</Link>
           </div>
         </div>
       </div>
@@ -84,7 +84,7 @@ export function Marquee() {
   );
 }
 
-const statement = "We don't work in one fixed style. From warm modern Indian to quiet minimalism and heritage-inspired rooms, every space begins with how you live and ends with a home that feels unmistakably yours.";
+const statement = 'Every space begins with how you live, and ends with a home that feels unmistakably yours.';
 
 export function Statement() {
   const words = statement.split(' ');
@@ -241,6 +241,29 @@ export function Instagram() {
       </div>
       <div className="insta">
         {instagram.map((src) => <a key={src} href={studio.instagram} target="_blank" rel="noopener" aria-label="Instagram post"><img loading="lazy" src={src} alt="" /></a>)}
+      </div>
+    </section>
+  );
+}
+
+// Home: the three services as one quiet list.
+export function HomeServices() {
+  return (
+    <section className="hsvc" data-note="SERVICES — three lines only on the home page; each opens the Services page.">
+      <div className="wrap">
+        <span className="eyebrow">Ways to work with us</span>
+        <ul>
+          {services.map((s, i) => (
+            <li key={s.slug}>
+              <Link href={`/services/#${s.slug}`}>
+                <span className="no">0{i + 1}</span>
+                <span className="t">{s.title}</span>
+                <span className="b">{s.best}</span>
+                <span className="a" aria-hidden="true">→</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

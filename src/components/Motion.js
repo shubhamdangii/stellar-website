@@ -14,6 +14,9 @@ import { useGSAP } from '@gsap/react';
 import Lenis from 'lenis';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
+// iPhone/Android: the address bar growing and shrinking must not re-measure
+// every animation mid-scroll (that made reveals jump or never fire).
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -31,7 +34,10 @@ export default function Motion() {
     const reduce = reduced();
     let lenis = null;
     let tick = null;
-    if (!reduce) {
+    // smooth scrolling only with a mouse/trackpad; phones keep their own native
+    // scrolling, which is smoother on iPhone and works with every animation
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    if (!reduce && !touch) {
       lenis = new Lenis({ lerp: 0.09 });
       lenisRef.current = lenis;
       window.__lenis = lenis;
@@ -79,6 +85,7 @@ export default function Motion() {
 
     const refresh = () => ScrollTrigger.refresh();
     window.addEventListener('load', refresh);
+    document.fonts?.ready.then(refresh);
 
     return () => {
       document.removeEventListener('click', onClick);
@@ -115,6 +122,10 @@ export default function Motion() {
         .to('.hero .bg img', { scale: 1, duration: 2.4, ease: 'power2.out' }, 0)
         .to(heroLines, { y: 0, duration: 1.3, stagger: 0.12, ease: 'expo.out' }, 0.2)
         .to('.fade-up', { y: 0, opacity: 1, duration: 1, stagger: 0.08 }, 0.5);
+
+      // safety net: if anything stalls (slow phone, tab in background), show the page anyway
+      const safety = setTimeout(() => { intro.progress(1); setLoaded(true); lenisRef.current?.start(); }, 4500);
+      intro.eventCallback('onComplete', () => clearTimeout(safety));
 
       if (first && loader.current) {
         lenisRef.current?.stop();

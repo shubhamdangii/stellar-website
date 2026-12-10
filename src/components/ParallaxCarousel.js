@@ -1,160 +1,143 @@
 'use client';
 
-// Draggable image carousel with parallax: drag or swipe the strip, and each
-// photo slides more slowly than its frame. Also works with the arrow buttons
-// and the left/right keys. Built on GSAP Draggable + Inertia (both free).
+// Parallax gallery: tall rounded photos that drift inside their frames as the
+// strip moves. No dragging needed:
+// - PC (mouse/trackpad, 900px+): the section holds in place and normal page
+//   scrolling moves the strip sideways. A sideways trackpad swipe works too.
+// - Phones/tablets: a native sideways swipe with snapping (smooth on iPhone).
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import Link from 'next/link';
 import gsap from 'gsap';
-import { Draggable } from 'gsap/Draggable';
-import { InertiaPlugin } from 'gsap/InertiaPlugin';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 
-gsap.registerPlugin(Draggable, InertiaPlugin, useGSAP);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-const PARALLAX = 0.12; // how far the photo drifts inside its frame (share of frame width)
+const DESKTOP = '(min-width: 900px) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
+const INTENSITY = 14; // how far (in %) each photo drifts inside its frame
 
-export default function ParallaxCarousel({ items, variant = 'cards', label = 'Gallery' }) {
+export default function ParallaxCarousel({ items, head, variant = 'cards', label = 'Gallery' }) {
   const root = useRef(null);
   const viewport = useRef(null);
   const track = useRef(null);
-  const api = useRef({});
-  const dragged = useRef(false);
-  const [index, setIndex] = useState(0);
-  const [edge, setEdge] = useState({ start: true, end: false });
 
   useGSAP(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const slides = gsap.utils.toArray('.pc-slide', track.current);
     const imgs = slides.map((s) => s.querySelector('img'));
     const bar = root.current.querySelector('.pc-bar i');
-    let maxX = 0;
-    let snaps = [];
+    const count = root.current.querySelector('.pc-count b');
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const measure = () => {
-      maxX = Math.max(0, track.current.scrollWidth - viewport.current.clientWidth);
-      snaps = slides.map((s) => -Math.min(s.offsetLeft - slides[0].offsetLeft, maxX));
-    };
-
-    const update = () => {
-      const x = gsap.getProperty(track.current, 'x');
-      const vw = viewport.current.clientWidth;
-      const pad = slides[0].offsetLeft;
-      if (!reduce) {
-        slides.forEach((s, i) => {
-          const center = s.offsetLeft + s.offsetWidth / 2 + x - pad;
-          const offset = (center - vw / 2) / vw; // -1 … 1 across the screen
-          gsap.set(imgs[i], { xPercent: -offset * PARALLAX * 100 });
-        });
-      }
-      const p = maxX ? -x / maxX : 0;
-      gsap.set(bar, { width: `${Math.max(8, p * 100)}%` });
+    // drift each photo by its distance from the screen centre, update counter
+    const update = (progress) => {
+      const vw = window.innerWidth;
       let nearest = 0;
-      snaps.forEach((sx, i) => { if (Math.abs(sx - x) < Math.abs(snaps[nearest] - x)) nearest = i; });
-      setIndex(nearest);
-      const start = x > -4;
-      const end = x < -maxX + 4;
-      setEdge((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
-    };
-
-    measure();
-    const drag = Draggable.create(track.current, {
-      type: 'x',
-      trigger: viewport.current,
-      bounds: { minX: -maxX, maxX: 0 },
-      inertia: !reduce,
-      edgeResistance: 0.85,
-      allowNativeTouchScrolling: true,
-      dragClickables: true,
-      minimumMovement: 6,
-      snap: { x: (v) => gsap.utils.snap(snaps, v) },
-      onPress() { dragged.current = false; },
-      onDragStart() { dragged.current = true; },
-      onDrag: update,
-      onThrowUpdate: update,
-      onThrowComplete: update,
-    })[0];
-
-    const goTo = (i) => {
-      const n = gsap.utils.clamp(0, slides.length - 1, i);
-      gsap.to(track.current, {
-        x: snaps[n], duration: reduce ? 0 : 0.9, ease: 'power3.out',
-        onUpdate: update, onComplete: () => { drag.update(); update(); },
+      let best = Infinity;
+      slides.forEach((s, i) => {
+        const r = s.getBoundingClientRect();
+        const off = (r.left + r.width / 2 - vw / 2) / vw;
+        if (!still) imgs[i].style.transform = `translate3d(${(-off * INTENSITY).toFixed(2)}%,0,0)`;
+        if (Math.abs(off) < best) { best = Math.abs(off); nearest = i; }
       });
-    };
-    api.current.goTo = goTo;
-    api.current.current = () => {
-      const x = gsap.getProperty(track.current, 'x');
-      let nearest = 0;
-      snaps.forEach((sx, i) => { if (Math.abs(sx - x) < Math.abs(snaps[nearest] - x)) nearest = i; });
-      return nearest;
+      if (bar) bar.style.transform = `scaleX(${Math.max(0.04, progress)})`;
+      if (count) count.textContent = String(nearest + 1).padStart(2, '0');
     };
 
-    const onResize = () => {
-      measure();
-      drag.applyBounds({ minX: -maxX, maxX: 0 });
-      gsap.set(track.current, { x: gsap.utils.clamp(-maxX, 0, gsap.getProperty(track.current, 'x')) });
-      drag.update();
-      update();
-    };
-    const ro = new ResizeObserver(onResize);
-    ro.observe(viewport.current);
-    imgs.forEach((im) => im.complete || im.addEventListener('load', onResize, { once: true }));
-    update();
+    const mm = gsap.matchMedia();
 
-    return () => ro.disconnect();
+    // PC: hold the section and turn page scroll into sideways movement
+    mm.add(DESKTOP, () => {
+      const distance = () => Math.max(0, track.current.scrollWidth - viewport.current.clientWidth);
+      const tween = gsap.to(track.current, {
+        x: () => -distance(),
+        ease: 'none',
+        scrollTrigger: {
+          trigger: root.current,
+          start: 'top top',
+          end: () => `+=${distance()}`,
+          pin: true,
+          scrub: 0.6,
+          invalidateOnRefresh: true,
+          onUpdate: (st) => update(st.progress),
+          onRefresh: (st) => update(st.progress),
+        },
+      });
+
+      // a sideways trackpad swipe scrolls the page, which moves the strip
+      const el = root.current;
+      const onWheel = (e) => {
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+        const st = tween.scrollTrigger;
+        const y = window.scrollY;
+        if ((e.deltaX < 0 && y <= st.start) || (e.deltaX > 0 && y >= st.end)) return;
+        e.preventDefault();
+        if (window.__lenis) window.__lenis.scrollTo(window.__lenis.targetScroll + e.deltaX);
+        else window.scrollBy(0, e.deltaX);
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    });
+
+    // phones/tablets: native sideways scroll, parallax follows it
+    mm.add(`not all and ${DESKTOP}`, () => {
+      gsap.set(track.current, { x: 0 });
+      const vp = viewport.current;
+      let raf = 0;
+      const onScroll = () => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => {
+          const max = vp.scrollWidth - vp.clientWidth;
+          update(max > 0 ? vp.scrollLeft / max : 0);
+        });
+      };
+      vp.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll);
+      onScroll();
+      return () => {
+        cancelAnimationFrame(raf);
+        vp.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', onScroll);
+      };
+    });
+
+    // re-measure once photos have loaded
+    const refresh = () => ScrollTrigger.refresh();
+    imgs.forEach((im) => im.complete || im.addEventListener('load', refresh, { once: true }));
+
+    return () => mm.revert();
   }, { scope: root, dependencies: [items.length] });
 
-  const step = (dir) => api.current.goTo?.(api.current.current() + dir);
-
-  const onKey = (e) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-  };
-
-  // a drag must not count as a click on the link underneath
-  const guardClick = (e) => { if (dragged.current) e.preventDefault(); };
-
-  const pad = (n) => String(n).padStart(2, '0');
-
   return (
-    <div className={`pc ${variant === 'gallery' ? 'gallery' : ''}`} ref={root}>
-      <div className="pc-viewport" ref={viewport} tabIndex={0} role="region" aria-roledescription="carousel"
-        aria-label={`${label}. Drag, swipe or use the arrow keys.`} onKeyDown={onKey} data-cursor="Drag">
+    <div className={`pc pc-${variant}`} ref={root}>
+      {head}
+      <div className="pc-viewport" ref={viewport} role="region" aria-roledescription="carousel"
+        aria-label={`${label}. Scroll or swipe sideways.`} tabIndex={0}>
         <div className="pc-track" ref={track}>
           {items.map((it, i) => {
             const inner = (
               <>
                 <div className="pc-media">
-                  <img src={it.image} alt={it.alt || it.title || ''} draggable={false} loading={i < 3 ? 'eager' : 'lazy'} />
-                  {it.tag && <span className="tag">{it.tag}</span>}
+                  <img src={it.image} alt={it.alt || it.title || ''} loading={i < 4 ? 'eager' : 'lazy'} />
                 </div>
-                {(it.title || it.meta) && (
+                {it.title && (
                   <div className="pc-cap">
-                    <div>
-                      {it.title && <h3>{it.title}</h3>}
-                      {it.meta && <div className="meta">{it.meta}</div>}
-                    </div>
-                    {it.href && <span className="arrow" aria-hidden="true">→</span>}
+                    <h3>{it.title}</h3>
+                    {it.meta && <span>{it.meta}</span>}
                   </div>
                 )}
               </>
             );
             return it.href
-              ? <Link key={it.href + i} href={it.href} className="pc-slide" onClick={guardClick} draggable={false}>{inner}</Link>
+              ? <Link key={it.href} href={it.href} className="pc-slide" data-cursor="View">{inner}</Link>
               : <div key={i} className="pc-slide">{inner}</div>;
           })}
         </div>
       </div>
-      <div className="pc-ui">
-        <div className="pc-count" aria-live="polite"><b>{pad(index + 1)}</b> / {pad(items.length)}</div>
-        <div className="pc-bar" aria-hidden="true"><i /></div>
-        <span className="pc-hint" aria-hidden="true">Drag to explore</span>
-        <div className="pc-btns">
-          <button type="button" aria-label="Previous" onClick={() => step(-1)} disabled={edge.start}>←</button>
-          <button type="button" aria-label="Next" onClick={() => step(1)} disabled={edge.end}>→</button>
-        </div>
+      <div className="pc-ui" aria-hidden="true">
+        <span className="pc-count"><b>01</b> / {String(items.length).padStart(2, '0')}</span>
+        <span className="pc-bar"><i /></span>
+        <span className="pc-hint">Scroll</span>
       </div>
     </div>
   );
