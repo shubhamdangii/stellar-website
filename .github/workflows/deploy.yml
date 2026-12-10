@@ -34,6 +34,8 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          # address of the Supabase send-enquiry function (Settings > Secrets and variables > Actions > Variables)
+          NEXT_PUBLIC_ENQUIRY_URL: ${{ vars.ENQUIRY_URL }}
 
       - uses: actions/configure-pages@v6
 

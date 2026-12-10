@@ -1,0 +1,7 @@
+# Supabase settings used by `npx supabase ...` commands.
+project_id = "stellar-website"
+
+[functions.send-enquiry]
+# the public website calls this without a login; the function protects itself
+# (allowed websites, hidden spam field, rate limit)
+verify_jwt = false
