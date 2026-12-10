@@ -1,10 +1,13 @@
 'use client';
 
-// Page-wide motion: smooth scrolling, preloader, hero intro and the scroll
-// animations for every section. Sections stay plain markup; this component
-// finds them by class name once the page has mounted.
+// Site-wide motion, mounted once in the root layout:
+// - smooth scrolling (Lenis), reset to the top on every page change
+// - the logo preloader, on the first visit only
+// - scroll animations, re-run for each page after it renders
+// Pages stay plain markup; this finds elements by class name.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -12,26 +15,32 @@ import Lenis from 'lenis';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
+const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export default function Motion() {
+  const pathname = usePathname();
   const loader = useRef(null);
   const cursor = useRef(null);
-  const [notes, setNotes] = useState(false);
+  const lenisRef = useRef(null);
+  const firstRun = useRef(true);
   const [loaded, setLoaded] = useState(false);
+  const [notes, setNotes] = useState(false);
 
-  useGSAP(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const q = (s) => document.querySelectorAll(s);
+  // smooth scroll + header + cursor + in-page links: set up once
+  useEffect(() => {
+    const reduce = reduced();
     let lenis = null;
-
+    let tick = null;
     if (!reduce) {
       lenis = new Lenis({ lerp: 0.09 });
+      lenisRef.current = lenis;
       window.__lenis = lenis;
       lenis.on('scroll', ScrollTrigger.update);
-      gsap.ticker.add((t) => lenis.raf(t * 1000));
+      tick = (t) => lenis.raf(t * 1000);
+      gsap.ticker.add(tick);
       gsap.ticker.lagSmoothing(0);
     }
 
-    // in-page links scroll smoothly
     const onClick = (e) => {
       const a = e.target.closest('a[href^="#"]');
       if (!a) return;
@@ -39,95 +48,33 @@ export default function Motion() {
       const el = id.length > 1 && document.querySelector(id);
       if (!el) return;
       e.preventDefault();
-      window.dispatchEvent(new Event('close-menu'));
-      if (lenis) lenis.scrollTo(el, { offset: id === '#top' ? 0 : -20, duration: 1.4 });
+      if (lenis) lenis.scrollTo(el, { offset: -90, duration: 1.2 });
       else el.scrollIntoView({ behavior: 'smooth' });
     };
     document.addEventListener('click', onClick);
 
-    // preloader + hero
-    if (reduce) {
-      gsap.set('.hero h1 .ln>span, .fade-up', { y: 0, opacity: 1 });
-      gsap.set('.hero .bg img', { scale: 1 });
-      setLoaded(true);
-    } else {
-      lenis.stop();
-      gsap.set(loader.current, { clipPath: 'inset(0 0 0% 0)' });
-      gsap.timeline({ defaults: { ease: 'power3.out' } })
-        .to('#loader .logo', { opacity: 1, duration: 0.9 })
-        .to('#loader .bar i', { scaleX: 1, duration: 1.1, ease: 'power2.inOut' }, '<')
-        .to(loader.current, { clipPath: 'inset(0 0 100% 0)', duration: 1.1, ease: 'expo.inOut' }, '+=.15')
-        .to('.hero .bg img', { scale: 1, duration: 2.4, ease: 'power2.out' }, '<.2')
-        .to('.hero h1 .ln>span', { y: 0, duration: 1.3, stagger: 0.12, ease: 'expo.out' }, '<.4')
-        .to('.hero .fade-up', { y: 0, opacity: 1, duration: 1, stagger: 0.1 }, '<.5')
-        .add(() => { setLoaded(true); lenis.start(); });
-      gsap.to('.hero .bg', { yPercent: 18, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
-    }
-
-    // statement words light up
-    if (reduce) gsap.set('#stmt .w', { opacity: 1 });
-    else gsap.to('#stmt .w', { opacity: 1, stagger: 0.05, ease: 'none', scrollTrigger: { trigger: '#stmt', start: 'top 80%', end: 'bottom 45%', scrub: true } });
-
-    // counters
-    q('[data-count]').forEach((el) => {
-      const o = { v: 0 };
-      const end = +el.dataset.count;
-      const suf = el.dataset.suffix || '';
-      ScrollTrigger.create({
-        trigger: el, start: 'top 90%', once: true,
-        onEnter: () => gsap.to(o, { v: end, duration: reduce ? 0 : 1.8, ease: 'power2.out', onUpdate: () => { el.textContent = Math.round(o.v) + suf; } }),
-      });
-    });
-
-    // headings and cards rise in
-    if (!reduce) {
-      gsap.utils.toArray('h2, .svc article, .post, .step, .faq details, .est-card, .phone').forEach((el) => {
-        gsap.from(el, { y: 50, opacity: 0, duration: 1.2, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } });
-      });
-    }
-
-    // portfolio scrolls sideways on desktop
-    const mm = gsap.matchMedia();
-    mm.add('(min-width: 821px)', () => {
-      if (reduce) return;
-      const track = document.getElementById('ptrack');
-      const dist = () => track.scrollWidth - window.innerWidth;
-      gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '#projects', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: 1, invalidateOnRefresh: true } });
-    });
-
-    // process line draws
-    if (reduce) gsap.set('.steps .line i', { scaleY: 1 });
-    else gsap.to('.steps .line i', { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.steps', start: 'top 60%', end: 'bottom 60%', scrub: true } });
-
-    // portal progress bar
-    ScrollTrigger.create({ trigger: '.phone', start: 'top 75%', once: true, onEnter: () => gsap.to('#prog', { width: '66%', duration: reduce ? 0 : 1.6, ease: 'power3.out' }) });
-
-    // header: solid after the hero, hides while scrolling down
     const hdr = document.getElementById('hdr');
     let lastY = 0;
     const onScroll = () => {
       const y = window.scrollY;
-      hdr.classList.toggle('solid', y > window.innerHeight * 0.8);
-      hdr.classList.toggle('hide', y > lastY && y > window.innerHeight);
+      hdr?.classList.toggle('solid', y > Math.min(window.innerHeight * 0.6, 420));
+      hdr?.classList.toggle('hide', y > lastY && y > window.innerHeight);
       lastY = y;
     };
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    // cursor grows over project cards and posts
-    const offs = [];
+    let offMove = () => {};
     if (window.matchMedia('(pointer:fine)').matches) {
       const xTo = gsap.quickTo(cursor.current, 'x', { duration: 0.35, ease: 'power3' });
       const yTo = gsap.quickTo(cursor.current, 'y', { duration: 0.35, ease: 'power3' });
-      const move = (e) => { xTo(e.clientX); yTo(e.clientY); };
+      const move = (e) => {
+        xTo(e.clientX); yTo(e.clientY);
+        const t = e.target.closest?.('[data-cursor]');
+        cursor.current.classList.toggle('big', !!t);
+        if (t) cursor.current.firstChild.textContent = t.dataset.cursor || 'View';
+      };
       window.addEventListener('pointermove', move);
-      offs.push(() => window.removeEventListener('pointermove', move));
-      q('[data-cursor]').forEach((el) => {
-        const on = () => cursor.current.classList.add('big');
-        const off = () => cursor.current.classList.remove('big');
-        el.addEventListener('mouseenter', on);
-        el.addEventListener('mouseleave', off);
-        offs.push(() => { el.removeEventListener('mouseenter', on); el.removeEventListener('mouseleave', off); });
-      });
+      offMove = () => window.removeEventListener('pointermove', move);
     }
 
     const refresh = () => ScrollTrigger.refresh();
@@ -137,11 +84,85 @@ export default function Motion() {
       document.removeEventListener('click', onClick);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('load', refresh);
-      offs.forEach((f) => f());
-      mm.revert();
+      offMove();
+      if (tick) gsap.ticker.remove(tick);
       if (lenis) { lenis.destroy(); window.__lenis = null; }
     };
-  });
+  }, []);
+
+  // per-page animations: re-run whenever the page changes
+  useGSAP(() => {
+    const reduce = reduced();
+    const first = firstRun.current;
+    firstRun.current = false;
+
+    // new page starts at the top, with the header visible
+    if (!first) {
+      lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+      window.scrollTo(0, 0);
+      document.getElementById('hdr')?.classList.remove('hide', 'solid');
+    }
+
+    const heroLines = '.hero h1 .ln>span, .page-hero h1 .ln>span';
+    if (reduce) {
+      gsap.set(`${heroLines}, .fade-up`, { y: 0, opacity: 1 });
+      gsap.set('.hero .bg img', { scale: 1 });
+      gsap.set('#stmt .w', { opacity: 1 });
+      gsap.set('.steps .line i', { scaleY: 1 });
+      setLoaded(true);
+    } else {
+      const intro = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } })
+        .to('.hero .bg img', { scale: 1, duration: 2.4, ease: 'power2.out' }, 0)
+        .to(heroLines, { y: 0, duration: 1.3, stagger: 0.12, ease: 'expo.out' }, 0.2)
+        .to('.fade-up', { y: 0, opacity: 1, duration: 1, stagger: 0.08 }, 0.5);
+
+      if (first && loader.current) {
+        lenisRef.current?.stop();
+        gsap.set(loader.current, { clipPath: 'inset(0 0 0% 0)' });
+        gsap.timeline({ defaults: { ease: 'power3.out' } })
+          .to('#loader .logo', { opacity: 1, duration: 0.8 })
+          .to('#loader .bar i', { scaleX: 1, duration: 1, ease: 'power2.inOut' }, '<')
+          .to(loader.current, { clipPath: 'inset(0 0 100% 0)', duration: 1, ease: 'expo.inOut' }, '+=.1')
+          .add(() => intro.play(), '<.3')
+          .add(() => { setLoaded(true); lenisRef.current?.start(); });
+      } else {
+        intro.play();
+      }
+
+      gsap.utils.toArray('.hero .bg, .page-hero .bg').forEach((bg) => {
+        gsap.to(bg, { yPercent: 18, ease: 'none', scrollTrigger: { trigger: bg.parentElement, start: 'top top', end: 'bottom top', scrub: true } });
+      });
+
+      if (document.getElementById('stmt')) {
+        gsap.to('#stmt .w', { opacity: 1, stagger: 0.05, ease: 'none', scrollTrigger: { trigger: '#stmt', start: 'top 80%', end: 'bottom 45%', scrub: true } });
+      }
+
+      gsap.utils.toArray('main h2, .svc article, .post, .step, .faq details, .est-card, .phone, .pgrid .card, .svc-row, .values div, .about-img, .story, .dtable, .cinfo').forEach((el) => {
+        gsap.from(el, { y: 44, opacity: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } });
+      });
+
+      if (document.querySelector('.steps')) {
+        gsap.to('.steps .line i', { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.steps', start: 'top 60%', end: 'bottom 60%', scrub: true } });
+      }
+    }
+
+    document.querySelectorAll('[data-count]').forEach((el) => {
+      const o = { v: 0 };
+      const end = +el.dataset.count;
+      const suf = el.dataset.suffix || '';
+      ScrollTrigger.create({
+        trigger: el, start: 'top 92%', once: true,
+        onEnter: () => gsap.to(o, { v: end, duration: reduce ? 0 : 1.8, ease: 'power2.out', onUpdate: () => { el.textContent = Math.round(o.v) + suf; } }),
+      });
+    });
+
+    if (document.getElementById('prog')) {
+      ScrollTrigger.create({ trigger: '.phone', start: 'top 80%', once: true, onEnter: () => gsap.to('#prog', { width: '66%', duration: reduce ? 0 : 1.6, ease: 'power3.out' }) });
+    }
+
+    const t = setTimeout(() => ScrollTrigger.refresh(), 400);
+    return () => clearTimeout(t);
+  }, { dependencies: [pathname], revertOnUpdate: true });
 
   const toggleNotes = () => {
     const on = !notes;
@@ -157,7 +178,7 @@ export default function Motion() {
           <div className="bar"><i /></div>
         </div>
       )}
-      <div className="cursor" ref={cursor}><span>View</span></div>
+      <div className="cursor" ref={cursor} aria-hidden="true"><span>View</span></div>
       <button className={`notes-btn${notes ? ' on' : ''}`} onClick={toggleNotes}>
         {notes ? 'Hide build notes' : 'Show build notes'}
       </button>

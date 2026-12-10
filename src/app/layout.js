@@ -1,5 +1,8 @@
 import { Cormorant_Garamond, Jost } from 'next/font/google';
 import './globals.css';
+import Motion from '@/components/Motion';
+import Header from '@/components/Header';
+import { Footer, Floating } from '@/components/Sections';
 
 const serif = Cormorant_Garamond({
   variable: '--font-serif',
@@ -15,7 +18,7 @@ const sans = Jost({
 });
 
 export const metadata = {
-  title: 'Stellar Design Co. — Interior Design · Delhi NCR, Mumbai, Pune, Rajasthan',
+  title: { default: 'Stellar Design Co. — Interior Design · Delhi NCR, Mumbai, Pune, Rajasthan', template: '%s · Stellar Design Co.' },
   description: 'Stellar Design Co. designs homes and commercial spaces across Delhi NCR, Mumbai, Pune and Rajasthan. Desire meets design.',
 };
 
@@ -28,7 +31,13 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable}`}>
-      <body>{children}</body>
+      <body>
+        <Motion />
+        <Header />
+        <main id="top">{children}</main>
+        <Footer />
+        <Floating />
+      </body>
     </html>
   );
 }

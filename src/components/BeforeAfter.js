@@ -7,7 +7,7 @@ import { beforeAfterImage } from '@/data/site';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export default function BeforeAfter() {
+export default function BeforeAfter({ image = beforeAfterImage }) {
   const box = useRef(null);
   const drag = useRef(false);
   const [pos, setPos] = useState(50);
@@ -48,8 +48,8 @@ export default function BeforeAfter() {
           onPointerMove={(e) => drag.current && fromEvent(e)}
           onPointerUp={() => { drag.current = false; }}
         >
-          <div className="before"><img src={beforeAfterImage} alt="Before" draggable={false} /></div>
-          <div className="after" style={{ clipPath: `inset(0 0 0 ${pos}%)` }}><img src={beforeAfterImage} alt="After" draggable={false} /></div>
+          <div className="before"><img src={image} alt="Before" draggable={false} /></div>
+          <div className="after" style={{ clipPath: `inset(0 0 0 ${pos}%)` }}><img src={image} alt="After" draggable={false} /></div>
           <span className="lab l">Before</span><span className="lab r">After</span>
           <div className="handle" style={{ left: `${pos}%` }}><i>‹ ›</i></div>
         </div>

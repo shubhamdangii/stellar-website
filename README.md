@@ -13,16 +13,39 @@ npm run dev
 
 Open http://localhost:3000.
 
+## Pages
+
+| Address | Page |
+| --- | --- |
+| `/` | Home: hero, featured projects carousel, before/after, services, process, testimonials, journal |
+| `/projects/` | All projects, with filters |
+| `/projects/<name>/` | One page per project: facts, photo carousel, story, scope, before/after |
+| `/services/` | The three services, what a design package includes, single rooms, cost estimator |
+| `/process/` | The six steps, payment schedule, client portal preview |
+| `/about/` | Studio story, values, cities, testimonials |
+| `/journal/` and `/journal/<name>/` | Blog list and one page per article |
+| `/faq/` | All 40 questions from the client's FAQ document |
+| `/contact/` | Consultation form (sends the details to WhatsApp for now) |
+| `/login/` | Client login placeholder until the portal is built |
+
+Adding a project or article to `src/data/site.js` creates its page automatically.
+
 ## Change the content
 
-All homepage text, projects, services, FAQs and photos are in [`src/data/site.js`](src/data/site.js). Edit that file and push: the site rebuilds itself.
+All text, projects, services and photos are in [`src/data/site.js`](src/data/site.js); FAQs are in [`src/data/faq.js`](src/data/faq.js). Edit and push: the site rebuilds itself.
 
 | File | What it holds |
 | --- | --- |
-| `src/data/site.js` | All content (text, projects, cities, FAQs, image links) |
+| `src/data/site.js` | All content (text, projects, articles, cities, image links) |
+| `src/data/faq.js` | The FAQ, taken from the client's document |
+| `src/app/` | One folder per page |
 | `src/app/globals.css` | All styling, brand colours and fonts |
-| `src/components/` | One file per section of the homepage |
+| `src/components/` | Shared sections, header, motion and the parallax carousel |
 | `src/assets/logo.svg` | The logo |
+
+The project gallery is our own parallax carousel (`src/components/ParallaxCarousel.js`), built on GSAP Draggable and Inertia, which are free. Drag or swipe it; arrows and keyboard work too.
+
+`scripts/flatten-prefetch.mjs` runs after every build. It fixes a Next.js 16 static-export quirk that otherwise logs 404s when visitors hover links.
 
 ## Publishing
 
@@ -33,7 +56,7 @@ When the domain **stellardesignco.in** is connected, set `NEXT_PUBLIC_BASE_PATH`
 ## Still placeholder
 
 - Project photos (Unsplash stand-ins until the client sends real ones)
-- Stats, testimonials and estimator rates
+- Stats, testimonials, estimator rates, the About story and journal articles
 - Studio address and working hours
 
 ## Coming next
